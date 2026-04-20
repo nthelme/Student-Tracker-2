@@ -1,0 +1,1319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CareerTrack — Student Progress Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f5f4f0;--surface:#fff;--surface2:#f0efe9;
+  --border:rgba(0,0,0,0.1);--border2:rgba(0,0,0,0.18);
+  --text:#1a1a1a;--text2:#6b6b6b;--text3:#9a9a9a;
+  --green:#1a9e6e;--green-light:#e4f5ee;--green-dark:#0d6b49;
+  --amber:#c47a1a;--amber-light:#fef0d6;
+  --red:#c94040;--red-light:#fdeaea;
+  --blue:#2266cc;--blue-light:#e8f0fc;
+  --purple:#6644bb;--purple-light:#f0ecfc;
+  --sidebar-w:230px;--radius:10px;--radius-lg:14px;
+  --font:'DM Sans',sans-serif;--mono:'DM Mono',monospace;
+  --shadow:0 1px 3px rgba(0,0,0,0.07),0 4px 12px rgba(0,0,0,0.04);
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);font-size:14px;line-height:1.6;height:100vh;overflow:hidden;display:flex}
+
+/* ── SIDEBAR ── */
+.sidebar{width:var(--sidebar-w);background:var(--surface);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0;height:100vh;overflow-y:auto}
+.sidebar-logo{padding:20px 20px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+.logo-icon{width:32px;height:32px;border-radius:8px;background:var(--text);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo-text{font-size:15px;font-weight:600;letter-spacing:-.3px}
+.logo-sub{font-size:11px;color:var(--text3);margin-top:-2px}
+.sidebar-section{padding:14px 12px 0;font-size:10.5px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.8px}
+.sidebar-nav{padding:5px 8px}
+.nav-item{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:var(--radius);cursor:pointer;font-size:13.5px;color:var(--text2);transition:all .15s;margin-bottom:2px;border:none;background:none;width:100%;text-align:left}
+.nav-item:hover{background:var(--surface2);color:var(--text)}
+.nav-item.active{background:var(--text);color:#fff;font-weight:500}
+.nav-item svg{width:16px;height:16px;flex-shrink:0;opacity:.8}
+.nav-item.active svg{opacity:1}
+.sidebar-divider{height:1px;background:var(--border);margin:6px 16px}
+.sidebar-section-label{padding:10px 12px 0;font-size:10.5px;font-weight:600;color:var(--text3);text-transform:uppercase;letter-spacing:.8px}
+.major-pill{display:flex;align-items:center;justify-content:space-between;padding:6px 12px;border-radius:var(--radius);cursor:pointer;font-size:13px;color:var(--text2);transition:all .15s;width:100%;border:none;background:none;text-align:left;margin-bottom:2px}
+.major-pill:hover{background:var(--surface2);color:var(--text)}
+.major-pill-left{display:flex;align-items:center;gap:8px}
+.major-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.major-count{font-size:11px;color:var(--text3);background:var(--surface2);padding:1px 7px;border-radius:10px}
+.sidebar-footer{margin-top:auto;padding:12px 20px;border-top:1px solid var(--border);font-size:12px;color:var(--text3)}
+.cohort-badge{display:inline-flex;align-items:center;gap:5px;background:var(--green-light);color:var(--green-dark);font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;margin-top:4px}
+.live-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+/* ── MAIN ── */
+.main{flex:1;overflow-y:auto;background:var(--bg)}
+.page{display:none;padding:26px 26px 40px;animation:fadeIn .2s ease}
+.page.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+.page-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:20px;flex-wrap:wrap;gap:10px}
+.page-title{font-size:22px;font-weight:600;letter-spacing:-.4px}
+.page-sub{font-size:13px;color:var(--text2);margin-top:2px}
+
+/* ── METRICS ── */
+.metrics{display:grid;gap:12px;margin-bottom:18px}
+.m4{grid-template-columns:repeat(4,1fr)}
+.m5{grid-template-columns:repeat(5,1fr)}
+.m3{grid-template-columns:repeat(3,1fr)}
+.metric-card{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);padding:14px 16px;box-shadow:var(--shadow)}
+.metric-label{font-size:11px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.5px;margin-bottom:7px}
+.metric-val{font-size:26px;font-weight:600;letter-spacing:-.5px;line-height:1}
+.metric-val.green{color:var(--green)}.metric-val.amber{color:var(--amber)}.metric-val.red{color:var(--red)}
+.metric-change{font-size:11px;color:var(--text3);margin-top:3px}
+
+/* ── CARDS ── */
+.card{background:var(--surface);border-radius:var(--radius-lg);border:1px solid var(--border);box-shadow:var(--shadow);overflow:hidden;margin-bottom:14px}
+.card-body{padding:16px 18px}
+.card-head{display:flex;justify-content:space-between;align-items:center;padding:14px 18px;border-bottom:1px solid var(--border)}
+.card-title{font-size:14px;font-weight:600}
+.card-sub{font-size:12px;color:var(--text3);margin-top:1px}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+
+/* ── TABLE ── */
+table{width:100%;border-collapse:collapse}
+th{text-align:left;padding:9px 14px;font-size:11px;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:.5px;border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--border);font-size:13px;vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fafaf8}
+
+/* ── BADGES ── */
+.badge{display:inline-block;padding:2px 9px;border-radius:20px;font-size:11.5px;font-weight:500;white-space:nowrap}
+.badge-green{background:var(--green-light);color:var(--green-dark)}
+.badge-amber{background:var(--amber-light);color:#8a5200}
+.badge-red{background:var(--red-light);color:#8a2020}
+.badge-blue{background:var(--blue-light);color:#1a44aa}
+.badge-purple{background:var(--purple-light);color:#4422aa}
+.badge-gray{background:var(--surface2);color:var(--text2);border:1px solid var(--border)}
+.badge-teal{background:#dcf5ec;color:#0d6b49}
+.tag-ready{display:inline-flex;align-items:center;gap:4px;background:var(--green);color:#fff;font-size:11px;font-weight:600;padding:2px 9px;border-radius:20px}
+.tag-ready::before{content:'✓'}
+.tag-new{background:#e8f0fc;color:#1a44aa;font-size:11px;font-weight:600;padding:2px 8px;border-radius:20px;display:inline-block}
+
+/* ── PROGRESS BARS ── */
+.prog-bar{background:var(--surface2);border-radius:99px;overflow:hidden}
+.prog-sm{height:6px}.prog-md{height:8px}
+.prog-fill{height:100%;border-radius:99px;transition:width .4s ease}
+.prog-fill.green{background:var(--green)}.prog-fill.amber{background:var(--amber)}.prog-fill.red{background:var(--red)}
+
+/* ── AVATARS ── */
+.avatar{width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;flex-shrink:0}
+.av-teal{background:#dcf5ec;color:#0d6b49}.av-blue{background:#deeafc;color:#1a44aa}
+.av-purple{background:#ece8fc;color:#4422aa}.av-coral{background:#fce8e2;color:#a03010}.av-pink{background:#fce8f2;color:#a0206a}
+.stud-row{display:flex;align-items:center;gap:9px}
+.stud-name{font-size:13px;font-weight:500}.stud-email{font-size:11px;color:var(--text3)}
+
+/* ── BUTTONS ── */
+.btn{padding:6px 13px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--surface);cursor:pointer;font-size:13px;font-family:var(--font);color:var(--text);transition:all .15s;font-weight:500}
+.btn:hover{background:var(--surface2)}
+.btn-primary{background:var(--text);color:#fff;border-color:var(--text)}.btn-primary:hover{background:#333}
+.btn-sm{padding:3px 9px;font-size:12px}
+.btn-green{background:var(--green);color:#fff;border-color:var(--green)}.btn-green:hover{background:var(--green-dark)}
+.btn-red{color:var(--red);border-color:rgba(201,64,64,.3)}.btn-red:hover{background:var(--red-light)}
+
+/* ── INPUTS ── */
+input[type=text],input[type=search],input[type=date],input[type=number],input[type=email],select,textarea{padding:7px 11px;border-radius:var(--radius);border:1px solid var(--border2);background:var(--surface);font-size:13px;font-family:var(--font);color:var(--text);outline:none;transition:border-color .15s}
+input:focus,select:focus,textarea:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(26,158,110,.1)}
+select{cursor:pointer}
+textarea{resize:vertical;min-height:64px}
+.filter-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.filter-row input[type=search]{flex:1;max-width:240px}
+.form-group{display:flex;flex-direction:column;gap:4px;margin-bottom:12px}
+.form-group:last-child{margin-bottom:0}
+.form-label{font-size:12px;font-weight:600;color:var(--text2)}
+.form-group input,.form-group select,.form-group textarea{width:100%}
+.form-section{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin:16px 0 10px;padding-top:14px;border-top:1px solid var(--border)}
+.form-section:first-child{margin-top:0;padding-top:0;border-top:none}
+.modal-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.4);z-index:100;align-items:center;justify-content:center}
+.modal-overlay.open{display:flex}
+.modal{background:var(--surface);border-radius:var(--radius-lg);width:560px;max-width:96vw;max-height:90vh;overflow-y:auto;box-shadow:0 8px 40px rgba(0,0,0,0.18);border:1px solid var(--border)}
+.modal-head{padding:16px 18px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;background:var(--surface);z-index:2}
+.modal-body{padding:18px 20px}
+.modal-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;position:sticky;bottom:0;background:var(--surface)}
+.close-btn{background:none;border:none;cursor:pointer;color:var(--text3);font-size:20px;line-height:1;padding:2px}
+.close-btn:hover{color:var(--text)}
+
+/* ── PROFILE ── */
+.profile-header{display:flex;align-items:center;gap:16px;padding:18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);margin-bottom:16px;box-shadow:var(--shadow)}
+.profile-av{width:56px;height:56px;border-radius:50%;font-size:18px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:14px}
+.info-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px;box-shadow:var(--shadow)}
+.info-card-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.5px;margin-bottom:10px}
+.info-row{display:flex;justify-content:space-between;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--border);font-size:13px;gap:8px}
+.info-row:last-child{border-bottom:none}
+.info-label{color:var(--text2);flex-shrink:0}
+.info-val{font-weight:500;text-align:right;word-break:break-word;max-width:200px}
+.tabs{display:flex;border-bottom:1px solid var(--border);margin-bottom:16px}
+.tab-btn{padding:9px 16px;font-size:13px;font-weight:500;color:var(--text2);background:none;border:none;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;transition:all .15s}
+.tab-btn:hover{color:var(--text)}.tab-btn.active{color:var(--green);border-bottom-color:var(--green)}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.milestone-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:16px 18px;margin-bottom:12px;box-shadow:var(--shadow)}
+.milestone-head{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:9px}
+.steps-row{display:flex;gap:5px;flex-wrap:wrap;margin-top:10px}
+.step-pill{display:flex;align-items:center;gap:4px;font-size:12px;padding:3px 9px;border-radius:20px;border:1px solid var(--border);color:var(--text2)}
+.step-pill.done{background:var(--green-light);color:var(--green-dark);border-color:transparent}
+.step-dot{width:6px;height:6px;border-radius:50%;background:currentColor;flex-shrink:0}
+
+/* ── EMPTY ── */
+.empty{text-align:center;padding:40px 24px;color:var(--text2)}
+.empty-icon{font-size:32px;margin-bottom:10px;opacity:.4}
+.empty-title{font-size:15px;font-weight:500;margin-bottom:3px}
+.empty-sub{font-size:13px;color:var(--text3)}
+
+/* ── MAJOR MANAGER ── */
+.major-item{display:flex;align-items:center;gap:10px;padding:10px 12px;background:var(--surface2);border-radius:var(--radius);margin-bottom:8px}
+.color-pick{width:28px;height:28px;border-radius:50%;border:none;cursor:pointer;padding:0;flex-shrink:0}
+.major-input{flex:1;border:none;background:transparent;font-size:13.5px;font-family:var(--font);color:var(--text);outline:none;padding:2px 4px;border-radius:4px}
+.major-input:focus{background:var(--surface);box-shadow:0 0 0 2px rgba(26,158,110,.2)}
+
+/* ── TOAST ── */
+.toast{position:fixed;bottom:24px;right:24px;background:#1a1a1a;color:#fff;padding:11px 18px;border-radius:var(--radius-lg);font-size:13.5px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,0.25);z-index:999;transform:translateY(80px);opacity:0;transition:all .3s ease}
+.toast.show{transform:translateY(0);opacity:1}
+
+/* ── STATUS BADGES ── */
+.ws-working{background:#dcf5ec;color:#0d6b49}
+.ws-searching{background:var(--amber-light);color:#7a4a00}
+.ws-studying{background:var(--blue-light);color:#1a44aa}
+.ws-unemployed{background:var(--red-light);color:#8a2020}
+
+/* ── SHARE LINK BOX ── */
+.link-box{background:var(--surface2);border:1px solid var(--border);border-radius:var(--radius-lg);padding:14px 16px;margin-top:14px}
+.link-url{font-family:var(--mono);font-size:12px;background:var(--surface);border:1px solid var(--border2);padding:9px 12px;border-radius:8px;word-break:break-all;color:var(--blue);margin:8px 0;line-height:1.5}
+
+/* ── SETUP CODE BLOCK ── */
+.code-block{background:#1a1a1a;color:#e8e8e8;border-radius:var(--radius);padding:14px;font-family:var(--mono);font-size:11.5px;line-height:1.8;overflow-x:auto;white-space:pre;margin:10px 0}
+
+/* ── INTAKE FORM OVERLAY ── */
+#intake-overlay{display:none;position:fixed;inset:0;background:var(--bg);z-index:200;overflow-y:auto}
+#intake-overlay.open{display:block}
+.form-wrap{max-width:560px;margin:0 auto;padding:24px 16px 60px}
+.form-topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 20px;position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:10px;box-shadow:var(--shadow)}
+.form-hero{text-align:center;margin-bottom:24px;padding:0 8px}
+.form-hero-title{font-size:22px;font-weight:600;letter-spacing:-.3px;margin-bottom:6px}
+.form-hero-sub{font-size:14px;color:var(--text2);line-height:1.6}
+.form-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:20px 22px;margin-bottom:14px;box-shadow:var(--shadow)}
+.form-section-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.7px;margin-bottom:16px}
+.form-field{margin-bottom:14px}
+.form-field:last-child{margin-bottom:0}
+.form-field-label{font-size:14px;font-weight:500;margin-bottom:6px;display:block}
+.form-req{color:var(--red)}
+.form-input{width:100%;padding:12px 14px;border-radius:var(--radius);border:1.5px solid var(--border);background:var(--surface);font-size:16px;font-family:var(--font);color:var(--text);outline:none;transition:border-color .15s;-webkit-appearance:none}
+.form-input:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(26,158,110,.12)}
+.form-grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form-toggle{display:flex;gap:10px}
+.form-toggle-btn{flex:1;padding:11px;border-radius:var(--radius);border:1.5px solid var(--border);background:var(--surface);font-size:14px;font-weight:500;font-family:var(--font);color:var(--text2);cursor:pointer;transition:all .15s;text-align:center}
+.form-toggle-btn.sel{border-color:var(--green);background:var(--green-light);color:var(--green-dark)}
+.form-counter{display:flex;align-items:center;border:1.5px solid var(--border);border-radius:var(--radius);overflow:hidden;height:48px}
+.form-counter-btn{width:48px;height:100%;background:none;border:none;font-size:20px;color:var(--text2);cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+.form-counter-btn:active{background:var(--surface2)}
+.form-counter-val{flex:1;text-align:center;font-size:18px;font-weight:600;border-left:1.5px solid var(--border);border-right:1.5px solid var(--border);height:100%;display:flex;align-items:center;justify-content:center}
+.radio-list{display:flex;flex-direction:column;gap:8px}
+.radio-item{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1.5px solid var(--border);border-radius:var(--radius);cursor:pointer;transition:all .15s}
+.radio-item.sel{border-color:var(--green);background:var(--green-light)}
+.radio-circle{width:18px;height:18px;border-radius:50%;border:2px solid var(--border);flex-shrink:0;display:flex;align-items:center;justify-content:center;transition:all .15s}
+.radio-item.sel .radio-circle{border-color:var(--green);background:var(--green)}
+.radio-circle::after{content:'';width:7px;height:7px;border-radius:50%;background:#fff;opacity:0;transition:opacity .15s}
+.radio-item.sel .radio-circle::after{opacity:1}
+.radio-label{font-size:14px;font-weight:500}
+.radio-sub{font-size:12px;color:var(--text3);margin-top:1px}
+.form-prog-header{display:flex;justify-content:space-between;margin-bottom:8px}
+.form-prog-track{background:#e0dfd8;border-radius:99px;height:5px;margin-bottom:20px;overflow:hidden}
+.form-prog-fill{height:100%;background:var(--green);border-radius:99px;transition:width .4s ease}
+.form-nav{display:flex;gap:10px;margin-top:20px}
+.form-btn-back{padding:12px 20px;border-radius:var(--radius-lg);border:1px solid var(--border2);background:var(--surface);font-size:14px;font-weight:500;font-family:var(--font);color:var(--text);cursor:pointer;white-space:nowrap}
+.form-btn-next{flex:1;padding:13px;background:var(--green);color:#fff;border:none;border-radius:var(--radius-lg);font-size:15px;font-weight:600;font-family:var(--font);cursor:pointer;transition:background .15s}
+.form-btn-next:hover{background:var(--green-dark)}
+.form-btn-next:disabled{background:#bbb;cursor:not-allowed}
+.form-err{background:var(--red-light);border:1px solid rgba(201,64,64,.3);border-radius:var(--radius);padding:12px 14px;font-size:13.5px;color:#8a2020;margin-bottom:14px;display:none}
+.form-success{text-align:center;padding:60px 20px}
+.form-success-icon{width:72px;height:72px;background:var(--green-light);border-radius:50%;margin:0 auto 18px;display:flex;align-items:center;justify-content:center;font-size:28px;color:var(--green)}
+.review-block{margin-bottom:16px}
+.review-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.6px;margin-bottom:10px}
+.review-row{display:flex;justify-content:space-between;font-size:13.5px;padding:8px 0;border-bottom:1px solid var(--border);gap:12px}
+.review-row:last-child{border-bottom:none}
+.review-key{color:var(--text2);flex-shrink:0}
+.review-val{font-weight:500;text-align:right;word-break:break-word}
+@media(max-width:480px){.form-grid2{grid-template-columns:1fr}}
+
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-thumb{background:rgba(0,0,0,0.12);border-radius:99px}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════
+     SIDEBAR
+═══════════════════════════════════════════════ -->
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 18 18" fill="none" style="width:18px;height:18px">
+        <path d="M3 14L6 9L9 11L12 6L15 8" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="15" cy="8" r="2" fill="white" opacity=".5"/>
+      </svg>
+    </div>
+    <div><div class="logo-text">CareerTrack</div><div class="logo-sub">Student Dashboard</div></div>
+  </div>
+
+  <div class="sidebar-section" style="padding-top:14px">Navigation</div>
+  <div class="sidebar-nav">
+    <button class="nav-item active" onclick="nav('dashboard')">
+      <svg viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="6" height="6" rx="1.2" fill="currentColor" opacity=".9"/><rect x="9" y="1" width="6" height="6" rx="1.2" fill="currentColor" opacity=".45"/><rect x="1" y="9" width="6" height="6" rx="1.2" fill="currentColor" opacity=".45"/><rect x="9" y="9" width="6" height="6" rx="1.2" fill="currentColor" opacity=".65"/></svg>
+      Dashboard
+    </button>
+    <button class="nav-item" onclick="nav('students')">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="5.5" r="2.8" fill="currentColor" opacity=".75"/><path d="M2.5 14c0-3 2.5-5 5.5-5s5.5 2 5.5 5" stroke="currentColor" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+      Students
+    </button>
+    <button class="nav-item" onclick="nav('progress')">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M2 12L5 8L8 10L11 5L14 7" stroke="currentColor" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      Progress Tracker
+    </button>
+    <button class="nav-item" onclick="nav('jobs')">
+      <svg viewBox="0 0 16 16" fill="none"><rect x="1" y="5.5" width="14" height="9.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M5 5.5V4.5a3 3 0 016 0v1" stroke="currentColor" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>
+      Job Tracker
+    </button>
+    <button class="nav-item" onclick="nav('majors')">
+      <svg viewBox="0 0 16 16" fill="none"><rect x="1" y="1" width="14" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.3"/><line x1="5" y1="6" x2="11" y2="6" stroke="currentColor" stroke-width="1"/><line x1="5" y1="9" x2="11" y2="9" stroke="currentColor" stroke-width="1"/></svg>
+      Manage Majors
+    </button>
+    <button class="nav-item" onclick="nav('setup')">
+      <svg viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="2.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M11.4 3.2l-1.4 1.4M3.2 11.4l1.4 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>
+      Setup
+    </button>
+  </div>
+
+  <div class="sidebar-divider"></div>
+  <div class="sidebar-section-label" style="padding:10px 12px 0">By Major</div>
+  <div class="sidebar-nav" id="sidebar-majors"></div>
+
+  <div class="sidebar-footer">
+    <div style="font-weight:500;color:var(--text)">Spring 2025</div>
+    <div class="cohort-badge"><span class="live-dot"></span><span id="sidebar-count">0 Students</span></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     MAIN PAGES
+═══════════════════════════════════════════════ -->
+<div class="main">
+
+<!-- DASHBOARD -->
+<div class="page active" id="page-dashboard">
+  <div class="page-header">
+    <div><div class="page-title">Overview</div><div class="page-sub" id="dash-sub">Spring 2025 cohort</div></div>
+    <button class="btn btn-green" onclick="openIntakeForm()">📋 Send intake form</button>
+  </div>
+  <div class="metrics m5" id="dash-metrics"></div>
+  <div class="grid-2">
+    <div class="card"><div class="card-head"><div><div class="card-title">Completion by major</div><div class="card-sub">Average readiness score</div></div></div><div class="card-body" id="dash-major-bars"></div></div>
+    <div class="card"><div class="card-head"><div><div class="card-title">Milestone completion</div><div class="card-sub">All students combined</div></div></div><div class="card-body" id="dash-milestone-bars"></div></div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div><div class="card-title">Students needing attention</div><div class="card-sub">Below 50% readiness</div></div><button class="btn btn-sm" onclick="nav('students')">View all</button></div>
+    <table><thead><tr><th>Student</th><th>Age</th><th>Online Major</th><th>CI Major</th><th>Work Status</th><th>Progress</th><th>Blocker</th><th></th></tr></thead>
+    <tbody id="dash-attention"></tbody></table>
+  </div>
+</div>
+
+<!-- STUDENTS -->
+<div class="page" id="page-students">
+  <div class="page-header">
+    <div><div class="page-title">Students</div><div class="page-sub">All enrolled students</div></div>
+    <div style="display:flex;gap:8px">
+      <button class="btn" onclick="openIntakeForm()" style="color:var(--green);border-color:rgba(26,158,110,.4)">📋 Send form</button>
+      <button class="btn btn-primary" onclick="openAddModal()">+ Add student</button>
+    </div>
+  </div>
+  <div class="filter-row">
+    <input type="search" id="search-input" placeholder="Search by name or major..." oninput="filterStudents()">
+    <select id="major-filter" onchange="filterStudents()"><option value="">All majors</option></select>
+    <select id="status-filter" onchange="filterStudents()"><option value="">All statuses</option><option>Job-Ready</option><option>In Progress</option><option>Not Started</option></select>
+    <select id="work-filter" onchange="filterStudents()"><option value="">All work statuses</option><option>Working</option><option>Job Searching</option><option>Studying Only</option><option>Unemployed</option></select>
+  </div>
+  <div class="card" style="margin-bottom:0">
+    <table><thead><tr><th>Student</th><th>Age</th><th>Online Major</th><th>CI Major</th><th>Work Status</th><th>Salary</th><th>Overall</th><th>Status</th><th></th></tr></thead>
+    <tbody id="student-body"></tbody></table>
+    <div id="student-empty" class="empty" style="display:none"><div class="empty-icon">🔍</div><div class="empty-title">No students found</div><div class="empty-sub">Try adjusting your filters</div></div>
+  </div>
+</div>
+
+<!-- PROGRESS TRACKER -->
+<div class="page" id="page-progress">
+  <div class="page-header"><div><div class="page-title">Progress Tracker</div><div class="page-sub">Step-by-step milestone view per student</div></div></div>
+  <div class="filter-row">
+    <select id="prog-student" onchange="loadProgressStudent()" style="min-width:260px"><option value="">Select a student...</option></select>
+  </div>
+  <div id="prog-content"><div class="empty"><div class="empty-icon">📋</div><div class="empty-title">Select a student above</div><div class="empty-sub">Their full milestone breakdown will appear here</div></div></div>
+</div>
+
+<!-- JOB TRACKER -->
+<div class="page" id="page-jobs">
+  <div class="page-header"><div><div class="page-title">Job Tracker</div><div class="page-sub">Monitor applications per student</div></div></div>
+  <div class="filter-row">
+    <select id="job-major" onchange="renderJobs()"><option value="">All majors</option></select>
+    <select id="job-wstatus" onchange="renderJobs()"><option value="">All work statuses</option><option>Working</option><option>Job Searching</option><option>Studying Only</option><option>Unemployed</option></select>
+  </div>
+  <div class="metrics m4" id="job-metrics"></div>
+  <div class="card" style="margin-bottom:0">
+    <table><thead><tr><th>Student</th><th>Online Major</th><th>Work Status</th><th>Salary</th><th>Applied</th><th>Interviews</th><th>Offers</th><th>Last Applied</th><th>Status</th></tr></thead>
+    <tbody id="jobs-body"></tbody></table>
+  </div>
+</div>
+
+<!-- PROFILE (rendered dynamically) -->
+<div class="page" id="page-profile"><div id="profile-content"></div></div>
+
+<!-- MANAGE MAJORS -->
+<div class="page" id="page-majors">
+  <div class="page-header"><div><div class="page-title">Manage majors</div><div class="page-sub">Add, rename, recolor, or remove online majors</div></div><button class="btn btn-green" onclick="addMajor()">+ Add major</button></div>
+  <div class="card">
+    <div class="card-head"><div class="card-title">Online majors</div><div class="card-sub">Shown in student form and dashboard filters</div></div>
+    <div class="card-body" id="major-manager-list"></div>
+  </div>
+  <div class="card" style="background:var(--amber-light);border-color:#f0d080">
+    <div class="card-body" style="font-size:13px;color:#6a4400"><strong>Note:</strong> Renaming a major here does not auto-update existing students. Edit individual students to reassign them.</div>
+  </div>
+</div>
+
+<!-- SETUP -->
+<div class="page" id="page-setup">
+  <div class="page-header"><div><div class="page-title">Setup</div><div class="page-sub">Connect to Supabase for live form submissions & real-time sync</div></div></div>
+  <div class="card">
+    <div class="card-head"><div><div class="card-title">Supabase configuration</div><div class="card-sub">Free database — 5 minutes to set up</div></div></div>
+    <div class="card-body">
+      <div style="background:var(--blue-light);border-radius:var(--radius);padding:14px 16px;font-size:13px;color:#1a44aa;line-height:1.8;margin-bottom:16px">
+        <strong>Step 1:</strong> Go to <strong>supabase.com</strong> → Sign up free → Create new project<br>
+        <strong>Step 2:</strong> Go to <strong>SQL Editor</strong> → paste and run this SQL:
+        <div class="code-block">create table students (
+  id uuid default gen_random_uuid() primary key,
+  fname text, lname text, dob text, email text, phone text,
+  marital text, has_kids text, kids_count int default 0,
+  ci_major text, ci_degree text, major text, online_degree text,
+  work_status text, salary text, employer text,
+  resume int default 0, linkedin int default 0,
+  skills int default 0, mock int default 0,
+  apps int default 0, interviews int default 0,
+  offers int default 0, applied text default '—',
+  notes text, status text default 'active',
+  created_at timestamp default now()
+);
+alter table students enable row level security;
+create policy "Allow all" on students for all using (true) with check (true);</div>
+        <strong>Step 3:</strong> Go to <strong>Settings → API</strong> → copy your Project URL and anon key<br>
+        <strong>Step 4:</strong> Paste below and click Save
+      </div>
+      <div class="form-group"><label class="form-label">Supabase Project URL</label><input type="text" id="setup-url" placeholder="https://xxxx.supabase.co" style="width:100%"></div>
+      <div class="form-group" style="margin-top:10px"><label class="form-label">Supabase Anon Key</label><input type="text" id="setup-key" placeholder="eyJhbGci..." style="width:100%"></div>
+      <div style="display:flex;gap:10px;margin-top:14px">
+        <button class="btn btn-green" onclick="saveSetup()">Save & connect</button>
+        <button class="btn" id="test-btn" onclick="testConn()">Test connection</button>
+      </div>
+      <div id="setup-msg" style="font-size:13px;color:var(--text3);margin-top:10px"></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><div class="card-title">Share the intake form</div><div class="card-sub">Students fill this out — data comes straight to your dashboard</div></div>
+    <div class="card-body">
+      <p style="font-size:13.5px;color:var(--text2);margin-bottom:12px">Click the button below to open the student intake form. When a student submits it, their profile appears in your dashboard instantly.</p>
+      <button class="btn btn-green" onclick="openIntakeForm()">Open student form →</button>
+      <div style="margin-top:14px;padding:12px 14px;background:var(--amber-light);border-radius:var(--radius);font-size:13px;color:#6a4400">
+        💡 <strong>To share with students:</strong> You can also right-click this page → Save As → share the HTML file. When a student opens it and submits, it uses the Supabase credentials you saved above.
+      </div>
+    </div>
+  </div>
+</div>
+
+</div><!-- end .main -->
+
+<!-- ═══════════════════════════════════════════════
+     STUDENT ADD / EDIT MODAL
+═══════════════════════════════════════════════ -->
+<div class="modal-overlay" id="student-modal">
+  <div class="modal">
+    <div class="modal-head"><div class="card-title" id="sm-title">Add student</div><button class="close-btn" onclick="closeStudentModal()">×</button></div>
+    <div class="modal-body">
+      <input type="hidden" id="sm-id">
+      <div class="form-section">Personal information</div>
+      <div class="modal-grid">
+        <div class="form-group"><label class="form-label">First name *</label><input type="text" id="sm-fname" placeholder="First name"></div>
+        <div class="form-group"><label class="form-label">Last name *</label><input type="text" id="sm-lname" placeholder="Last name"></div>
+        <div class="form-group"><label class="form-label">Date of birth</label><input type="date" id="sm-dob"></div>
+        <div class="form-group"><label class="form-label">Email</label><input type="email" id="sm-email" placeholder="email@example.com"></div>
+        <div class="form-group"><label class="form-label">Phone</label><input type="text" id="sm-phone" placeholder="+225 07 00 00 00"></div>
+        <div class="form-group"><label class="form-label">Marital status</label><select id="sm-marital"><option value="">Select...</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option></select></div>
+        <div class="form-group"><label class="form-label">Children?</label><select id="sm-haskids" onchange="document.getElementById('sm-kids-wrap').style.display=this.value==='Yes'?'block':'none'"><option value="No">No</option><option value="Yes">Yes</option></select></div>
+        <div class="form-group" id="sm-kids-wrap" style="display:none"><label class="form-label">Number of children</label><input type="number" id="sm-kids" min="0" max="20" value="0"></div>
+      </div>
+      <div class="form-section">Education</div>
+      <div class="modal-grid">
+        <div class="form-group"><label class="form-label">CI Major</label><select id="sm-ci-major"><option value="">Select...</option><option>Comptabilité / Finance</option><option>Gestion des Entreprises</option><option>Informatique</option><option>Marketing / Commerce</option><option>Droit</option><option>Économie</option><option>Ressources Humaines</option><option>Communication</option><option>Génie Civil</option><option>Autre</option></select></div>
+        <div class="form-group"><label class="form-label">CI Degree</label><select id="sm-ci-degree"><option value="">Select...</option><option>BAC</option><option>BTS</option><option>DUT</option><option>Licence (L1)</option><option>Licence (L2)</option><option>Licence (L3)</option><option>Master 1</option><option>Master 2</option><option>Doctorat</option></select></div>
+        <div class="form-group"><label class="form-label">Online Major *</label><select id="sm-major"></select></div>
+        <div class="form-group"><label class="form-label">Online Degree</label><select id="sm-online-degree"><option value="">Select...</option><option>Certificate Program</option><option>Associate Degree</option><option>Bachelor's Degree</option><option>Master's Degree</option><option>Professional Certification</option></select></div>
+      </div>
+      <div class="form-section">Work & Employment</div>
+      <div class="modal-grid">
+        <div class="form-group"><label class="form-label">Work status</label><select id="sm-workstatus" onchange="document.getElementById('sm-salary-row').style.display=this.value==='Working'?'grid':'none'"><option value="">Select...</option><option value="Working">Working</option><option value="Job Searching">Job Searching</option><option value="Studying Only">Studying Only</option><option value="Unemployed">Unemployed</option></select></div>
+        <div class="form-group"><label class="form-label">Employer</label><input type="text" id="sm-employer" placeholder="Company name"></div>
+      </div>
+      <div class="modal-grid" id="sm-salary-row" style="display:none">
+        <div class="form-group"><label class="form-label">Salary (FCFA/month)</label><input type="text" id="sm-salary" placeholder="e.g. 250 000"></div>
+      </div>
+      <div class="form-section">Career Progress (%)</div>
+      <div class="modal-grid">
+        <div class="form-group"><label class="form-label">Resume</label><input type="number" id="sm-resume" min="0" max="100" value="0"></div>
+        <div class="form-group"><label class="form-label">LinkedIn Profile</label><input type="number" id="sm-linkedin" min="0" max="100" value="0"></div>
+        <div class="form-group"><label class="form-label">LinkedIn Learning</label><input type="number" id="sm-skills" min="0" max="100" value="0"></div>
+        <div class="form-group"><label class="form-label">Mock Interview</label><input type="number" id="sm-mock" min="0" max="100" value="0"></div>
+      </div>
+      <div class="form-section">Job Applications</div>
+      <div class="modal-grid">
+        <div class="form-group"><label class="form-label">Applications sent</label><input type="number" id="sm-apps" min="0" value="0"></div>
+        <div class="form-group"><label class="form-label">Interviews</label><input type="number" id="sm-interviews" min="0" value="0"></div>
+        <div class="form-group"><label class="form-label">Offers received</label><input type="number" id="sm-offers" min="0" value="0"></div>
+        <div class="form-group"><label class="form-label">Last applied date</label><input type="text" id="sm-applied" placeholder="e.g. Apr 19"></div>
+      </div>
+      <div class="form-section">Notes</div>
+      <div class="form-group"><textarea id="sm-notes" placeholder="Notes about this student..."></textarea></div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn btn-red" id="sm-delete-btn" onclick="deleteStudent()" style="display:none">Delete student</button>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <button class="btn" onclick="closeStudentModal()">Cancel</button>
+        <button class="btn btn-green" onclick="saveStudent()">Save</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     INTAKE FORM OVERLAY (full-screen, works in same file)
+═══════════════════════════════════════════════ -->
+<div id="intake-overlay">
+  <div class="form-topbar">
+    <div class="logo-icon">
+      <svg viewBox="0 0 18 18" fill="none" style="width:18px;height:18px">
+        <path d="M3 14L6 9L9 11L12 6L15 8" stroke="white" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+    <div><div class="logo-text">CareerTrack</div><div class="logo-sub">Student Portal</div></div>
+    <button class="btn btn-sm" style="margin-left:auto" onclick="closeIntakeForm()">← Back to dashboard</button>
+  </div>
+
+  <div class="form-wrap">
+    <!-- FORM CONTENT -->
+    <div id="intake-form-content">
+      <div class="form-hero">
+        <div class="form-hero-title">Student Registration</div>
+        <div class="form-hero-sub">Fill out this form carefully. Your advisor will be notified as soon as you submit.</div>
+      </div>
+
+      <div class="form-prog-header">
+        <span style="font-size:13px;font-weight:600;color:var(--text2)" id="f-step-name">Personal info</span>
+        <span style="font-size:13px;color:var(--text3)" id="f-step-count">Step 1 of 4</span>
+      </div>
+      <div class="form-prog-track"><div class="form-prog-fill" id="f-prog" style="width:25%"></div></div>
+
+      <div class="form-err" id="f-err"></div>
+
+      <!-- STEP 1 -->
+      <div id="f-step1">
+        <div class="form-card">
+          <div class="form-section-title">👤 Personal information</div>
+          <div class="form-grid2">
+            <div class="form-field"><label class="form-field-label">First name <span class="form-req">*</span></label><input class="form-input" id="f-fname" type="text" placeholder="First name" autocomplete="given-name" autocapitalize="words"></div>
+            <div class="form-field"><label class="form-field-label">Last name <span class="form-req">*</span></label><input class="form-input" id="f-lname" type="text" placeholder="Last name" autocomplete="family-name" autocapitalize="words"></div>
+          </div>
+          <div class="form-field"><label class="form-field-label">Email address <span class="form-req">*</span></label><input class="form-input" id="f-email" type="email" placeholder="your@email.com" autocomplete="email" inputmode="email"></div>
+          <div class="form-grid2">
+            <div class="form-field"><label class="form-field-label">Date of birth <span class="form-req">*</span></label><input class="form-input" id="f-dob" type="date"></div>
+            <div class="form-field"><label class="form-field-label">Phone number</label><input class="form-input" id="f-phone" type="tel" placeholder="+225 07 00 00 00" inputmode="tel"></div>
+          </div>
+          <div class="form-field"><label class="form-field-label">Marital status</label>
+            <select class="form-input" id="f-marital"><option value="">Select...</option><option>Single</option><option>Married</option><option>Divorced</option><option>Widowed</option></select>
+          </div>
+          <div class="form-field"><label class="form-field-label">Do you have children?</label>
+            <div class="form-toggle">
+              <button type="button" class="form-toggle-btn" id="f-kids-no" onclick="setKids(false)">No</button>
+              <button type="button" class="form-toggle-btn" id="f-kids-yes" onclick="setKids(true)">Yes 👶</button>
+            </div>
+          </div>
+          <div class="form-field" id="f-kids-count-wrap" style="display:none">
+            <label class="form-field-label">How many children?</label>
+            <div class="form-counter">
+              <button type="button" class="form-counter-btn" onclick="chKids(-1)">−</button>
+              <div class="form-counter-val" id="f-kids-val">1</div>
+              <button type="button" class="form-counter-btn" onclick="chKids(1)">+</button>
+            </div>
+          </div>
+        </div>
+        <div class="form-nav"><button type="button" class="form-btn-next" onclick="fNext(1)">Continue →</button></div>
+      </div>
+
+      <!-- STEP 2 -->
+      <div id="f-step2" style="display:none">
+        <div class="form-card">
+          <div class="form-section-title">🎓 Education — Ivory Coast</div>
+          <div class="form-field"><label class="form-field-label">Major studied in Ivory Coast</label>
+            <select class="form-input" id="f-ci-major"><option value="">Select your major...</option><option>Comptabilité / Finance</option><option>Gestion des Entreprises</option><option>Informatique</option><option>Marketing / Commerce</option><option>Droit</option><option>Économie</option><option>Ressources Humaines</option><option>Communication</option><option>Génie Civil</option><option>Autre</option></select>
+          </div>
+          <div class="form-field"><label class="form-field-label">Highest degree obtained</label>
+            <select class="form-input" id="f-ci-degree"><option value="">Select your degree...</option><option>BAC</option><option>BTS</option><option>DUT</option><option>Licence (L1)</option><option>Licence (L2)</option><option>Licence (L3)</option><option>Master 1</option><option>Master 2</option><option>Doctorat</option></select>
+          </div>
+        </div>
+        <div class="form-card">
+          <div class="form-section-title">💻 Online program</div>
+          <div class="form-field"><label class="form-field-label">Online major <span class="form-req">*</span></label>
+            <select class="form-input" id="f-major"><option value="">Select your major...</option></select>
+          </div>
+          <div class="form-field"><label class="form-field-label">Degree program</label>
+            <select class="form-input" id="f-online-degree"><option value="">Select...</option><option>Certificate Program</option><option>Associate Degree</option><option>Bachelor's Degree</option><option>Master's Degree</option><option>Professional Certification</option></select>
+          </div>
+        </div>
+        <div class="form-nav">
+          <button type="button" class="form-btn-back" onclick="fGo(1)">← Back</button>
+          <button type="button" class="form-btn-next" onclick="fNext(2)">Continue →</button>
+        </div>
+      </div>
+
+      <!-- STEP 3 -->
+      <div id="f-step3" style="display:none">
+        <div class="form-card">
+          <div class="form-section-title">💼 Work & employment</div>
+          <div class="form-field"><label class="form-field-label">Current work status <span class="form-req">*</span></label>
+            <div class="radio-list" id="f-work-list">
+              <div class="radio-item sel" onclick="fSelectWork('Working',this)"><div class="radio-circle"></div><div><div class="radio-label">Currently Working</div><div class="radio-sub">I have a job right now</div></div></div>
+              <div class="radio-item" onclick="fSelectWork('Job Searching',this)"><div class="radio-circle"></div><div><div class="radio-label">Job Searching</div><div class="radio-sub">Looking for a job</div></div></div>
+              <div class="radio-item" onclick="fSelectWork('Studying Only',this)"><div class="radio-circle"></div><div><div class="radio-label">Studying Only</div><div class="radio-sub">Focused on my studies</div></div></div>
+              <div class="radio-item" onclick="fSelectWork('Unemployed',this)"><div class="radio-circle"></div><div><div class="radio-label">Unemployed</div><div class="radio-sub">Not working at the moment</div></div></div>
+            </div>
+          </div>
+          <div id="f-salary-wrap">
+            <div class="form-field" style="margin-top:14px"><label class="form-field-label">Monthly salary (FCFA)</label><input class="form-input" id="f-salary" type="text" placeholder="e.g. 250 000" inputmode="numeric"></div>
+            <div class="form-field"><label class="form-field-label">Employer / Company</label><input class="form-input" id="f-employer" type="text" placeholder="Company name" autocapitalize="words"></div>
+          </div>
+        </div>
+        <div class="form-nav">
+          <button type="button" class="form-btn-back" onclick="fGo(2)">← Back</button>
+          <button type="button" class="form-btn-next" onclick="fNext(3)">Continue →</button>
+        </div>
+      </div>
+
+      <!-- STEP 4: REVIEW -->
+      <div id="f-step4" style="display:none">
+        <div class="form-card">
+          <div class="form-section-title">✅ Review your information</div>
+          <div class="review-block">
+            <div class="review-title">Personal</div>
+            <div class="review-row"><span class="review-key">Name</span><span class="review-val" id="rv-name"></span></div>
+            <div class="review-row"><span class="review-key">Email</span><span class="review-val" id="rv-email"></span></div>
+            <div class="review-row"><span class="review-key">Date of birth</span><span class="review-val" id="rv-dob"></span></div>
+            <div class="review-row"><span class="review-key">Phone</span><span class="review-val" id="rv-phone"></span></div>
+            <div class="review-row"><span class="review-key">Marital status</span><span class="review-val" id="rv-marital"></span></div>
+            <div class="review-row"><span class="review-key">Children</span><span class="review-val" id="rv-kids"></span></div>
+          </div>
+          <div class="review-block" style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
+            <div class="review-title">Education</div>
+            <div class="review-row"><span class="review-key">CI Major</span><span class="review-val" id="rv-ci-major"></span></div>
+            <div class="review-row"><span class="review-key">CI Degree</span><span class="review-val" id="rv-ci-degree"></span></div>
+            <div class="review-row"><span class="review-key">Online Major</span><span class="review-val" id="rv-major"></span></div>
+            <div class="review-row"><span class="review-key">Online Degree</span><span class="review-val" id="rv-online-degree"></span></div>
+          </div>
+          <div class="review-block" style="border-top:1px solid var(--border);padding-top:14px;margin-top:4px">
+            <div class="review-title">Employment</div>
+            <div class="review-row"><span class="review-key">Status</span><span class="review-val" id="rv-work"></span></div>
+            <div class="review-row" id="rv-salary-row"><span class="review-key">Salary</span><span class="review-val" id="rv-salary"></span></div>
+            <div class="review-row" id="rv-employer-row"><span class="review-key">Employer</span><span class="review-val" id="rv-employer"></span></div>
+          </div>
+        </div>
+        <p style="font-size:13px;color:var(--text3);text-align:center;margin:10px 0 14px">Please review above. Go back to make any changes.</p>
+        <div class="form-nav">
+          <button type="button" class="form-btn-back" onclick="fGo(3)">← Back</button>
+          <button type="button" class="form-btn-next" id="f-submit-btn" onclick="fSubmit()">Submit my profile ✓</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SUCCESS -->
+    <div id="intake-success" style="display:none">
+      <div class="form-success">
+        <div class="form-success-icon">✓</div>
+        <div style="font-size:22px;font-weight:600;margin-bottom:10px;letter-spacing:-.3px">Profile submitted!</div>
+        <div style="font-size:15px;color:var(--text2);line-height:1.65;max-width:360px;margin:0 auto 24px">Your advisor has been notified and your profile is now live in the CareerTrack dashboard. You'll hear from them soon. 🎉</div>
+        <button class="btn btn-green" onclick="closeIntakeForm()">← Back to dashboard</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<!-- ═══════════════════════════════════════════════
+     JAVASCRIPT
+═══════════════════════════════════════════════ -->
+<script>
+// ── CONFIG ──────────────────────────────────────
+var SUPA_URL_KEY = 'ct_supa_url';
+var SUPA_KEY_KEY = 'ct_supa_key';
+// ────────────────────────────────────────────────
+
+var db = null;
+var students = [];
+var majors = [
+  {name:'Accounting',color:'#c47a1a'},
+  {name:'Business',color:'#2266cc'},
+  {name:'IT / Tech',color:'#1a9e6e'},
+  {name:'Marketing',color:'#6644bb'}
+];
+var avColors = ['av-teal','av-blue','av-purple','av-coral','av-pink'];
+
+// form state
+var fStep = 1;
+var fHasKids = false;
+var fKidsCount = 1;
+var fWorkStatus = 'Working';
+var fStepNames = ['Personal info','Education','Work status','Review & submit'];
+
+// ── SUPABASE ────────────────────────────────────
+function initDB() {
+  var url = localStorage.getItem(SUPA_URL_KEY);
+  var key = localStorage.getItem(SUPA_KEY_KEY);
+  if (url && key && url.indexOf('supabase.co') !== -1) {
+    try {
+      db = supabase.createClient(url, key);
+      document.getElementById('setup-url').value = url;
+      document.getElementById('setup-key').value = key;
+      return true;
+    } catch(e) { console.warn('Supabase init error', e); }
+  }
+  return false;
+}
+function saveSetup() {
+  var url = document.getElementById('setup-url').value.trim();
+  var key = document.getElementById('setup-key').value.trim();
+  if (!url || !key) { alert('Enter both URL and key.'); return; }
+  localStorage.setItem(SUPA_URL_KEY, url);
+  localStorage.setItem(SUPA_KEY_KEY, key);
+  try { db = supabase.createClient(url, key); } catch(e) { alert('Error: '+e.message); return; }
+  setMsg('✅ Saved! Testing connection...');
+  testConn();
+}
+function testConn() {
+  if (!db) { setMsg('⚠ Not configured yet.'); return; }
+  document.getElementById('test-btn').textContent = 'Testing...';
+  db.from('students').select('id').limit(1).then(function(r) {
+    document.getElementById('test-btn').textContent = 'Test connection';
+    if (r.error) { setMsg('❌ Error: ' + r.error.message); }
+    else { setMsg('✅ Connected! Live sync is active.'); loadStudents(); subscribeRT(); }
+  });
+}
+function setMsg(m) { document.getElementById('setup-msg').textContent = m; }
+function subscribeRT() {
+  if (!db) return;
+  db.channel('ct-live').on('postgres_changes',{event:'*',schema:'public',table:'students'}, function(p) {
+    if (p.eventType === 'INSERT') {
+      if (!students.find(function(s){return s.id===p.new.id;})) {
+        students.unshift(p.new);
+        toast('New student submitted: ' + sName(p.new) + ' 🎉', 5000);
+        refreshAll();
+      }
+    } else if (p.eventType === 'UPDATE') {
+      var i = students.findIndex(function(s){return s.id===p.new.id;});
+      if (i!==-1) students[i] = p.new;
+      refreshAll();
+    } else if (p.eventType === 'DELETE') {
+      students = students.filter(function(s){return s.id!==p.old.id;});
+      refreshAll();
+    }
+  }).subscribe();
+}
+function loadStudents() {
+  if (!db) return;
+  db.from('students').select('*').order('created_at',{ascending:false}).then(function(r) {
+    if (r.error) { console.error(r.error); return; }
+    students = r.data || [];
+    refreshAll();
+  });
+}
+
+// ── HELPERS ─────────────────────────────────────
+function calcAge(dob) {
+  if (!dob) return '—';
+  var b = new Date(dob), now = new Date();
+  var a = now.getFullYear() - b.getFullYear();
+  if (now < new Date(now.getFullYear(), b.getMonth(), b.getDate())) a--;
+  return a;
+}
+function sName(s) { return ((s.fname||'') + ' ' + (s.lname||'')).trim(); }
+function initials(s) { return ((s.fname||'')[0]||'').toUpperCase() + ((s.lname||'')[0]||'').toUpperCase(); }
+function avColor(s) {
+  var c = ((s.fname||'').charCodeAt(0)||0) + ((s.lname||'').charCodeAt(0)||0);
+  return avColors[Math.abs(c) % avColors.length];
+}
+function overall(s) { return Math.round(((s.resume||0)+(s.linkedin||0)+(s.skills||0)+(s.mock||0))/4); }
+function statusOf(s) { var o=overall(s); return o>=85?'Job-Ready':o>20?'In Progress':'Not Started'; }
+function sBadgeCls(s) { var st=statusOf(s); return st==='Job-Ready'?'badge-green':st==='In Progress'?'badge-amber':'badge-red'; }
+function pColor(n) { return n>=80?'green':n>30?'amber':'red'; }
+function clamp(v,mn,mx) { var n=parseInt(v); return isNaN(n)?mn:Math.min(mx,Math.max(mn,n)); }
+function fmtSalary(s) { return s.salary ? s.salary+' FCFA' : '—'; }
+function wsBadge(ws) {
+  var cls = {Working:'ws-working','Job Searching':'ws-searching','Studying Only':'ws-studying',Unemployed:'ws-unemployed'};
+  return ws ? '<span class="badge '+(cls[ws]||'badge-gray')+'">'+ws+'</span>' : '<span class="badge badge-gray">—</span>';
+}
+function majBadge(m) {
+  var maj = majors.find(function(x){return x.name===m;});
+  var c = maj ? maj.color : '#888';
+  return '<span class="badge" style="background:'+c+'18;color:'+c+';border:1px solid '+c+'44">'+(m||'—')+'</span>';
+}
+function toast(msg, dur) {
+  var t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(function(){t.classList.remove('show');}, dur||3000);
+}
+
+// ── NAV ─────────────────────────────────────────
+function nav(p) {
+  document.querySelectorAll('.page').forEach(function(el){el.classList.remove('active');});
+  document.querySelectorAll('.nav-item').forEach(function(el){el.classList.remove('active');});
+  document.getElementById('page-'+p).classList.add('active');
+  var btn = document.querySelector('button[onclick="nav(\''+p+'\')"]');
+  if (btn) btn.classList.add('active');
+  if (p==='dashboard') renderDashboard();
+  if (p==='students') renderStudents(students);
+  if (p==='progress') renderProgSelect();
+  if (p==='jobs') renderJobs();
+  if (p==='majors') renderMajorManager();
+  populateMajorSelects();
+}
+
+function refreshAll() {
+  renderSidebarMajors();
+  renderDashboard();
+  var active = document.querySelector('.page.active');
+  if (active) {
+    var id = active.id;
+    if (id==='page-students') renderStudents(students);
+    if (id==='page-jobs') renderJobs();
+    if (id==='page-progress') renderProgSelect();
+  }
+  document.getElementById('sidebar-count').textContent = students.length + ' Students';
+  populateMajorSelects();
+}
+
+// ── SIDEBAR MAJORS ───────────────────────────────
+function renderSidebarMajors() {
+  document.getElementById('sidebar-majors').innerHTML = majors.map(function(m) {
+    var cnt = students.filter(function(s){return s.major===m.name;}).length;
+    return '<button class="major-pill" onclick="filterByMajor(\''+m.name+'\')">'
+      +'<span class="major-pill-left"><span class="major-dot" style="background:'+m.color+'"></span>'+m.name+'</span>'
+      +'<span class="major-count">'+cnt+'</span></button>';
+  }).join('');
+}
+function filterByMajor(m) { nav('students'); document.getElementById('major-filter').value=m; filterStudents(); }
+
+// ── DASHBOARD ───────────────────────────────────
+function renderDashboard() {
+  var total = students.length;
+  var ready = students.filter(function(s){return statusOf(s)==='Job-Ready';}).length;
+  var inProg = students.filter(function(s){return statusOf(s)==='In Progress';}).length;
+  var working = students.filter(function(s){return s.work_status==='Working';}).length;
+  var totalApps = students.reduce(function(a,s){return a+(s.apps||0);},0);
+
+  document.getElementById('dash-sub').textContent = total + ' students enrolled · Spring 2025';
+  document.getElementById('dash-metrics').innerHTML =
+    '<div class="metric-card"><div class="metric-label">Total Students</div><div class="metric-val">'+total+'</div></div>'+
+    '<div class="metric-card"><div class="metric-label">Job-Ready</div><div class="metric-val green">'+ready+'</div><div class="metric-change">'+(total?Math.round(ready/total*100):0)+'% of cohort</div></div>'+
+    '<div class="metric-card"><div class="metric-label">In Progress</div><div class="metric-val amber">'+inProg+'</div></div>'+
+    '<div class="metric-card"><div class="metric-label">Currently Working</div><div class="metric-val">'+working+'</div></div>'+
+    '<div class="metric-card"><div class="metric-label">Jobs Applied</div><div class="metric-val">'+totalApps+'</div><div class="metric-change">Avg '+(total?Math.round(totalApps/total*10)/10:0)+' each</div></div>';
+
+  document.getElementById('dash-major-bars').innerHTML = majors.map(function(m) {
+    var grp = students.filter(function(s){return s.major===m.name;});
+    var avg = grp.length ? Math.round(grp.reduce(function(a,s){return a+overall(s);},0)/grp.length) : 0;
+    return '<div style="margin-bottom:14px">'
+      +'<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>'+m.name+' <span style="color:var(--text3);font-size:11px">('+grp.length+')</span></span><span style="font-weight:600;color:'+m.color+'">'+avg+'%</span></div>'
+      +'<div class="prog-bar prog-md"><div class="prog-fill" style="width:'+avg+'%;background:'+m.color+'"></div></div></div>';
+  }).join('');
+
+  var mkeys = [['Resume','resume'],['LinkedIn','linkedin'],['LI Learning','skills'],['Mock Interview','mock']];
+  document.getElementById('dash-milestone-bars').innerHTML = mkeys.map(function(mk) {
+    var avg = total ? Math.round(students.reduce(function(a,s){return a+(s[mk[1]]||0);},0)/total) : 0;
+    var pc = pColor(avg);
+    return '<div style="margin-bottom:14px">'
+      +'<div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>'+mk[0]+'</span><span style="font-weight:600">'+avg+'%</span></div>'
+      +'<div class="prog-bar prog-md"><div class="prog-fill '+pc+'" style="width:'+avg+'%"></div></div></div>';
+  }).join('');
+
+  var attn = students.filter(function(s){return overall(s)<50;}).slice(0,6);
+  document.getElementById('dash-attention').innerHTML = attn.length ? attn.map(function(s) {
+    var ov = overall(s);
+    var blocker = !s.resume?'Resume not started':!s.linkedin?'No LinkedIn':!s.skills?'No LI Learning':'Low overall';
+    return '<tr>'
+      +'<td><div class="stud-row"><div class="avatar '+avColor(s)+'">'+initials(s)+'</div><div><div class="stud-name">'+sName(s)+'</div><div class="stud-email">'+(s.email||'')+'</div></div></div></td>'
+      +'<td>'+calcAge(s.dob)+'</td>'
+      +'<td>'+majBadge(s.major)+'</td>'
+      +'<td><span style="font-size:12px;color:var(--text2)">'+(s.ci_major||'—')+'</span></td>'
+      +'<td>'+wsBadge(s.work_status)+'</td>'
+      +'<td><div style="display:flex;align-items:center;gap:7px"><div class="prog-bar prog-sm" style="width:70px"><div class="prog-fill '+pColor(ov)+'" style="width:'+ov+'%"></div></div><span style="font-size:12px">'+ov+'%</span></div></td>'
+      +'<td style="color:var(--red);font-size:13px">'+blocker+'</td>'
+      +'<td><button class="btn btn-sm" onclick="openProfile(\''+s.id+'\')">View</button></td></tr>';
+  }).join('') : '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:24px">All students above 50% — great progress! 🎉</td></tr>';
+}
+
+// ── STUDENTS PAGE ────────────────────────────────
+function populateMajorSelects() {
+  ['major-filter','job-major','sm-major','f-major'].forEach(function(id) {
+    var el = document.getElementById(id); if (!el) return;
+    var prev = el.value;
+    var hasAll = id !== 'sm-major' && id !== 'f-major';
+    el.innerHTML = (hasAll?'<option value="">All majors</option>':'<option value="">Select your major...</option>')
+      + majors.map(function(m){return '<option value="'+m.name+'">'+m.name+'</option>';}).join('');
+    if (prev) el.value = prev;
+  });
+}
+function filterStudents() {
+  var q = document.getElementById('search-input').value.toLowerCase();
+  var mf = document.getElementById('major-filter').value;
+  var sf = document.getElementById('status-filter').value;
+  var wf = document.getElementById('work-filter').value;
+  renderStudents(students.filter(function(s) {
+    var mn = sName(s).toLowerCase().includes(q)||(s.major||'').toLowerCase().includes(q)||(s.ci_major||'').toLowerCase().includes(q)||(s.email||'').toLowerCase().includes(q);
+    return mn&&(!mf||s.major===mf)&&(!sf||statusOf(s)===sf)&&(!wf||s.work_status===wf);
+  }));
+}
+function renderStudents(list) {
+  var tb=document.getElementById('student-body'), em=document.getElementById('student-empty');
+  if (!list.length) { tb.innerHTML=''; em.style.display='block'; return; }
+  em.style.display='none';
+  tb.innerHTML = list.map(function(s) {
+    var ov=overall(s), isNew=s.status==='pending';
+    return '<tr>'
+      +'<td><div class="stud-row"><div class="avatar '+avColor(s)+'">'+initials(s)+'</div><div><div class="stud-name">'+sName(s)+(isNew?' <span class="tag-new">New</span>':'')+'</div><div class="stud-email">'+(s.email||'')+'</div></div></div></td>'
+      +'<td>'+calcAge(s.dob)+'</td>'
+      +'<td>'+majBadge(s.major)+'</td>'
+      +'<td style="font-size:12px;color:var(--text2)">'+(s.ci_major||'—')+'</td>'
+      +'<td>'+wsBadge(s.work_status)+'</td>'
+      +'<td style="font-size:13px">'+(s.work_status==='Working'?fmtSalary(s):'—')+'</td>'
+      +'<td><div style="display:flex;align-items:center;gap:7px"><div class="prog-bar prog-sm" style="width:70px"><div class="prog-fill '+pColor(ov)+'" style="width:'+ov+'%"></div></div><span style="font-size:12px;font-weight:500">'+ov+'%</span></div></td>'
+      +'<td>'+(statusOf(s)==='Job-Ready'?'<span class="tag-ready">Job-Ready</span>':'<span class="badge '+sBadgeCls(s)+'">'+statusOf(s)+'</span>')+'</td>'
+      +'<td style="display:flex;gap:5px;padding:8px 14px">'
+        +'<button class="btn btn-sm" onclick="openProfile(\''+s.id+'\')">👤</button>'
+        +'<button class="btn btn-sm" onclick="openEditModal(\''+s.id+'\')">✏️</button>'
+      +'</td></tr>';
+  }).join('');
+}
+
+// ── PROGRESS PAGE ────────────────────────────────
+function renderProgSelect() {
+  var sel=document.getElementById('prog-student'), prev=sel.value;
+  sel.innerHTML='<option value="">Select a student...</option>'+students.map(function(s){
+    return '<option value="'+s.id+'">'+sName(s)+' — '+(s.major||'')+'</option>';
+  }).join('');
+  if (prev) { sel.value=prev; loadProgressStudent(); }
+}
+function loadProgressStudent() {
+  var id=document.getElementById('prog-student').value;
+  if (!id) {
+    document.getElementById('prog-content').innerHTML='<div class="empty"><div class="empty-icon">📋</div><div class="empty-title">Select a student above</div></div>';
+    return;
+  }
+  openProfile(id, true);
+}
+
+// ── JOB TRACKER ─────────────────────────────────
+function renderJobs() {
+  var mf=document.getElementById('job-major').value, wf=document.getElementById('job-wstatus').value;
+  var list=students.filter(function(s){return (!mf||s.major===mf)&&(!wf||s.work_status===wf);});
+  var ta=list.reduce(function(a,s){return a+(s.apps||0);},0);
+  var ti=list.reduce(function(a,s){return a+(s.interviews||0);},0);
+  var to=list.reduce(function(a,s){return a+(s.offers||0);},0);
+  document.getElementById('job-metrics').innerHTML=
+    '<div class="metric-card"><div class="metric-label">Total applied</div><div class="metric-val">'+ta+'</div></div>'+
+    '<div class="metric-card"><div class="metric-label">Interviews</div><div class="metric-val amber">'+ti+'</div></div>'+
+    '<div class="metric-card"><div class="metric-label">Offers</div><div class="metric-val green">'+to+'</div></div>'+
+    '<div class="metric-card"><div class="metric-label">Avg per student</div><div class="metric-val">'+(list.length?Math.round(ta/list.length*10)/10:0)+'</div></div>';
+  document.getElementById('jobs-body').innerHTML=list.map(function(s){
+    return '<tr>'
+      +'<td><div class="stud-row"><div class="avatar '+avColor(s)+'">'+initials(s)+'</div><div><div class="stud-name">'+sName(s)+'</div></div></div></td>'
+      +'<td>'+majBadge(s.major)+'</td>'
+      +'<td>'+wsBadge(s.work_status)+'</td>'
+      +'<td style="font-size:13px">'+(s.work_status==='Working'?fmtSalary(s):'—')+'</td>'
+      +'<td style="font-weight:600">'+(s.apps||0)+'</td>'
+      +'<td>'+(s.interviews||0)+'</td>'
+      +'<td style="color:'+(( s.offers||0)>0?'var(--green)':'var(--text2)')+';font-weight:'+(s.offers?'600':'400')+'">'+(s.offers||0)+'</td>'
+      +'<td style="color:var(--text2)">'+(s.applied||'—')+'</td>'
+      +'<td>'+(statusOf(s)==='Job-Ready'?'<span class="tag-ready">Job-Ready</span>':'<span class="badge '+sBadgeCls(s)+'">'+statusOf(s)+'</span>')+'</td></tr>';
+  }).join('');
+}
+
+// ── PROFILE ──────────────────────────────────────
+var milestoneDefsArr = [
+  {label:'Resume',icon:'📄',key:'resume',steps:['Contact info','Professional summary','Work experience','Education','Skills','Final proofread']},
+  {label:'LinkedIn Profile',icon:'💼',key:'linkedin',steps:['Photo uploaded','Headline written','About section','Experience added','Skills & endorsements','50+ connections']},
+  {label:'LinkedIn Learning',icon:'🎓',key:'skills',steps:['Course 1 of 4','Course 2 of 4','Course 3 of 4','Course 4 of 4']},
+  {label:'Mock Interview',icon:'🎤',key:'mock',steps:['Self-intro practiced','Behavioral Qs','Technical Qs','Feedback reviewed']}
+];
+function openProfile(id, inProgress) {
+  var s = students.find(function(x){return x.id===id;}); if (!s) return;
+  if (!inProgress) nav('profile');
+  else {
+    document.getElementById('page-progress').style.display='block';
+    document.getElementById('prog-content').innerHTML='';
+  }
+  var ov=overall(s), ovC=ov>=85?'var(--green)':ov>40?'var(--amber)':'var(--red)';
+  var html='<div style="padding:26px 26px 40px">'
+    +'<div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">'
+    +(inProgress?'':'<button class="btn btn-sm" onclick="nav(\'students\')">← Back</button>')
+    +'<div style="flex:1"></div>'
+    +'<button class="btn btn-sm" onclick="openEditModal(\''+s.id+'\')">✏️ Edit</button>'
+    +'</div>'
+    +'<div class="profile-header">'
+      +'<div class="profile-av '+avColor(s)+'">'+initials(s)+'</div>'
+      +'<div style="flex:1">'
+        +'<div style="font-size:19px;font-weight:600">'+sName(s)+'</div>'
+        +'<div style="font-size:13px;color:var(--text2);margin-top:2px">'+(s.email||'')+(s.phone?' · '+s.phone:'')+'</div>'
+        +'<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+majBadge(s.major)+(s.ci_major?'<span class="badge badge-teal">'+s.ci_major+'</span>':'')+wsBadge(s.work_status)+(statusOf(s)==='Job-Ready'?'<span class="tag-ready">Job-Ready</span>':'<span class="badge '+sBadgeCls(s)+'">'+statusOf(s)+'</span>')+'</div>'
+      +'</div>'
+      +'<div style="text-align:right;flex-shrink:0">'
+        +'<div style="font-size:30px;font-weight:700;color:'+ovC+'">'+ov+'%</div>'
+        +'<div style="font-size:11px;color:var(--text3)">overall readiness</div>'
+        +'<div style="margin-top:6px"><div class="prog-bar prog-md" style="width:100px;margin-left:auto"><div class="prog-fill '+pColor(ov)+'" style="width:'+ov+'%"></div></div></div>'
+      +'</div>'
+    +'</div>'
+    +'<div class="tabs">'
+      +'<button class="tab-btn active" onclick="switchTab(this,\'tp-info\')">Personal Info</button>'
+      +'<button class="tab-btn" onclick="switchTab(this,\'tp-progress\')">Progress</button>'
+      +'<button class="tab-btn" onclick="switchTab(this,\'tp-jobs\')">Applications</button>'
+    +'</div>'
+    +'<div class="tab-panel active" id="tp-info">'
+      +'<div class="info-grid">'
+        +'<div class="info-card"><div class="info-card-title">Personal</div>'
+          +'<div class="info-row"><span class="info-label">Age</span><span class="info-val">'+calcAge(s.dob)+' yrs</span></div>'
+          +'<div class="info-row"><span class="info-label">Date of birth</span><span class="info-val">'+(s.dob||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">Marital status</span><span class="info-val">'+(s.marital||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">Children</span><span class="info-val">'+(s.has_kids==='Yes'?(s.kids_count||0)+' child'+((s.kids_count||0)!==1?'ren':''):'None')+'</span></div>'
+        +'</div>'
+        +'<div class="info-card"><div class="info-card-title">Education</div>'
+          +'<div class="info-row"><span class="info-label">CI Major</span><span class="info-val">'+(s.ci_major||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">CI Degree</span><span class="info-val">'+(s.ci_degree||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">Online Major</span><span class="info-val">'+(s.major||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">Online Degree</span><span class="info-val">'+(s.online_degree||'—')+'</span></div>'
+        +'</div>'
+        +'<div class="info-card"><div class="info-card-title">Employment</div>'
+          +'<div class="info-row"><span class="info-label">Status</span><span class="info-val">'+(s.work_status||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">Employer</span><span class="info-val">'+(s.employer||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">Salary</span><span class="info-val">'+(s.work_status==='Working'?fmtSalary(s):'N/A')+'</span></div>'
+        +'</div>'
+        +'<div class="info-card"><div class="info-card-title">Contact</div>'
+          +'<div class="info-row"><span class="info-label">Email</span><span class="info-val" style="font-size:12px">'+(s.email||'—')+'</span></div>'
+          +'<div class="info-row"><span class="info-label">Phone</span><span class="info-val">'+(s.phone||'—')+'</span></div>'
+          +(s.notes?'<div class="info-row" style="flex-direction:column;align-items:flex-start;gap:3px"><span class="info-label">Notes</span><span style="font-size:12px;color:var(--text2)">'+s.notes+'</span></div>':'')
+        +'</div>'
+      +'</div>'
+    +'</div>'
+    +'<div class="tab-panel" id="tp-progress">'
+      + milestoneDefsArr.map(function(m) {
+          var val=s[m.key]||0, done=val===100, pc=pColor(val), spu=100/m.steps.length;
+          return '<div class="milestone-card">'
+            +'<div class="milestone-head"><div><div style="font-size:14px;font-weight:600">'+m.icon+' '+m.label+'</div></div>'
+            +'<span class="badge '+(done?'badge-green':val>0?'badge-amber':'badge-red')+'" style="margin-left:14px;flex-shrink:0">'+(done?'Complete':val>0?val+'%':'Not started')+'</span></div>'
+            +'<div class="prog-bar prog-md" style="margin-bottom:10px"><div class="prog-fill '+pc+'" style="width:'+val+'%"></div></div>'
+            +'<div class="steps-row">'+m.steps.map(function(st,i){var sd=val>=(i+1)*spu-.5;return '<div class="step-pill '+(sd?'done':'')+'"><span class="step-dot"></span>'+st+'</div>';}).join('')+'</div>'
+          +'</div>';
+        }).join('')
+    +'</div>'
+    +'<div class="tab-panel" id="tp-jobs">'
+      +'<div class="metrics m3" style="margin-bottom:16px">'
+        +'<div class="metric-card"><div class="metric-label">Applied</div><div class="metric-val">'+(s.apps||0)+'</div></div>'
+        +'<div class="metric-card"><div class="metric-label">Interviews</div><div class="metric-val amber">'+(s.interviews||0)+'</div></div>'
+        +'<div class="metric-card"><div class="metric-label">Offers</div><div class="metric-val '+((s.offers||0)>0?'green':'')+'">'+(s.offers||0)+'</div></div>'
+      +'</div>'
+      +'<div class="info-card"><div class="info-card-title">Summary</div>'
+        +'<div class="info-row"><span class="info-label">Last applied</span><span class="info-val">'+(s.applied||'—')+'</span></div>'
+        +'<div class="info-row"><span class="info-label">Interview rate</span><span class="info-val">'+((s.apps||0)>0?Math.round((s.interviews||0)/(s.apps||1)*100)+'%':'—')+'</span></div>'
+        +'<div class="info-row"><span class="info-label">Offer rate</span><span class="info-val">'+((s.apps||0)>0?Math.round((s.offers||0)/(s.apps||1)*100)+'%':'—')+'</span></div>'
+      +'</div>'
+    +'</div>'
+  +'</div>';
+
+  if (inProgress) {
+    document.getElementById('prog-content').innerHTML = html;
+  } else {
+    document.getElementById('profile-content').innerHTML = html;
+  }
+}
+function switchTab(btn, tabId) {
+  btn.closest('.tabs').querySelectorAll('.tab-btn').forEach(function(b){b.classList.remove('active');});
+  btn.classList.add('active');
+  var panels = btn.closest('.page, #prog-content').querySelectorAll('.tab-panel');
+  panels.forEach(function(p){p.classList.remove('active');});
+  var tp = btn.closest('.page, #prog-content').querySelector('#'+tabId);
+  if (tp) tp.classList.add('active');
+}
+
+// ── MANAGE MAJORS ────────────────────────────────
+function renderMajorManager() {
+  document.getElementById('major-manager-list').innerHTML = majors.map(function(m,i) {
+    return '<div class="major-item">'
+      +'<input type="color" class="color-pick" value="'+m.color+'" onchange="majors['+i+'].color=this.value;renderSidebarMajors();populateMajorSelects()">'
+      +'<input class="major-input" value="'+m.name+'" onchange="majors['+i+'].name=this.value;populateMajorSelects();renderSidebarMajors()" placeholder="Major name">'
+      +'<button class="btn btn-sm btn-red" onclick="removeMajor('+i+')">Remove</button>'
+    +'</div>';
+  }).join('')+'<div style="font-size:12px;color:var(--text3);margin-top:8px">Click the color circle to change color. Click the name to rename.</div>';
+}
+function addMajor() { majors.push({name:'New Major',color:'#888888'}); renderMajorManager(); populateMajorSelects(); renderSidebarMajors(); }
+function removeMajor(i) {
+  if (!confirm('Remove this major?')) return;
+  majors.splice(i,1); renderMajorManager(); populateMajorSelects(); renderSidebarMajors();
+}
+
+// ── STUDENT MODAL ────────────────────────────────
+function openAddModal() {
+  document.getElementById('sm-title').textContent='Add student';
+  document.getElementById('sm-id').value='';
+  document.getElementById('sm-delete-btn').style.display='none';
+  ['sm-fname','sm-lname','sm-email','sm-phone','sm-salary','sm-employer','sm-notes','sm-applied'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('sm-dob').value='';
+  ['sm-resume','sm-linkedin','sm-skills','sm-mock','sm-apps','sm-interviews','sm-offers','sm-kids'].forEach(function(id){var el=document.getElementById(id);if(el)el.value=0;});
+  ['sm-marital','sm-haskids','sm-ci-major','sm-ci-degree','sm-online-degree','sm-workstatus'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('sm-salary-row').style.display='none';
+  document.getElementById('sm-kids-wrap').style.display='none';
+  document.getElementById('student-modal').classList.add('open');
+}
+function openEditModal(id) {
+  var s=students.find(function(x){return x.id===id;}); if(!s) return;
+  document.getElementById('sm-title').textContent='Edit — '+sName(s);
+  document.getElementById('sm-id').value=id;
+  document.getElementById('sm-delete-btn').style.display='block';
+  var fields={fname:s.fname,lname:s.lname,dob:s.dob,email:s.email,phone:s.phone,marital:s.marital,haskids:s.has_kids,kids:s.kids_count,
+    'ci-major':s.ci_major,'ci-degree':s.ci_degree,major:s.major,'online-degree':s.online_degree,
+    workstatus:s.work_status,salary:s.salary,employer:s.employer,
+    resume:s.resume,linkedin:s.linkedin,skills:s.skills,mock:s.mock,
+    apps:s.apps,interviews:s.interviews,offers:s.offers,applied:s.applied==='—'?'':s.applied,notes:s.notes};
+  Object.keys(fields).forEach(function(k){var el=document.getElementById('sm-'+k);if(el)el.value=fields[k]||'';});
+  document.getElementById('sm-kids-wrap').style.display=s.has_kids==='Yes'?'block':'none';
+  document.getElementById('sm-salary-row').style.display=s.work_status==='Working'?'grid':'none';
+  document.getElementById('student-modal').classList.add('open');
+}
+function closeStudentModal(){document.getElementById('student-modal').classList.remove('open');}
+function saveStudent() {
+  var fn=document.getElementById('sm-fname').value.trim();
+  if (!fn) {alert('First name is required.');return;}
+  var id=document.getElementById('sm-id').value;
+  var data={
+    fname:fn, lname:document.getElementById('sm-lname').value.trim(),
+    dob:document.getElementById('sm-dob').value, email:document.getElementById('sm-email').value.trim(),
+    phone:document.getElementById('sm-phone').value.trim(), marital:document.getElementById('sm-marital').value,
+    has_kids:document.getElementById('sm-haskids').value, kids_count:clamp(document.getElementById('sm-kids').value,0,20),
+    ci_major:document.getElementById('sm-ci-major').value, ci_degree:document.getElementById('sm-ci-degree').value,
+    major:document.getElementById('sm-major').value, online_degree:document.getElementById('sm-online-degree').value,
+    work_status:document.getElementById('sm-workstatus').value, salary:document.getElementById('sm-salary').value.trim(),
+    employer:document.getElementById('sm-employer').value.trim(),
+    resume:clamp(document.getElementById('sm-resume').value,0,100), linkedin:clamp(document.getElementById('sm-linkedin').value,0,100),
+    skills:clamp(document.getElementById('sm-skills').value,0,100), mock:clamp(document.getElementById('sm-mock').value,0,100),
+    apps:clamp(document.getElementById('sm-apps').value,0,9999), interviews:clamp(document.getElementById('sm-interviews').value,0,9999),
+    offers:clamp(document.getElementById('sm-offers').value,0,9999),
+    applied:document.getElementById('sm-applied').value.trim()||'—', notes:document.getElementById('sm-notes').value.trim(), status:'active'
+  };
+  if (db) {
+    var prom = id ? db.from('students').update(data).eq('id',id) : db.from('students').insert([data]);
+    prom.then(function(r){
+      if(r.error){alert('Error: '+r.error.message);return;}
+      toast(id?'Student updated!':'Student added!');
+      closeStudentModal();
+    });
+  } else {
+    if (id) { var idx=students.findIndex(function(x){return x.id===id;}); if(idx!==-1) students[idx]=Object.assign({},students[idx],data); }
+    else { students.unshift(Object.assign({id:'local-'+Date.now(),avc:'av-teal'},data)); }
+    toast(id?'Student updated!':'Student added!');
+    closeStudentModal(); refreshAll();
+  }
+}
+function deleteStudent() {
+  var id=document.getElementById('sm-id').value;
+  var s=students.find(function(x){return x.id===id;});
+  if (!s||!confirm('Delete '+sName(s)+'?')) return;
+  if (db) {
+    db.from('students').delete().eq('id',id).then(function(r){
+      if(r.error){alert('Error: '+r.error.message);return;}
+      toast('Student deleted.'); closeStudentModal();
+    });
+  } else {
+    students=students.filter(function(x){return x.id!==id;}); toast('Student deleted.'); closeStudentModal(); refreshAll();
+  }
+}
+document.getElementById('student-modal').addEventListener('click',function(e){if(e.target===this)closeStudentModal();});
+
+// ── INTAKE FORM ──────────────────────────────────
+function openIntakeForm() {
+  fStep=1; fHasKids=false; fKidsCount=1; fWorkStatus='Working';
+  // reset fields
+  ['f-fname','f-lname','f-email','f-phone','f-salary','f-employer'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('f-dob').value='';
+  ['f-marital','f-ci-major','f-ci-degree','f-online-degree'].forEach(function(id){var el=document.getElementById(id);if(el)el.value='';});
+  document.getElementById('f-major').value='';
+  document.getElementById('f-kids-val').textContent='1';
+  document.getElementById('f-kids-count-wrap').style.display='none';
+  document.getElementById('f-kids-no').classList.add('sel'); document.getElementById('f-kids-yes').classList.remove('sel');
+  document.querySelectorAll('#f-work-list .radio-item').forEach(function(ri){ri.classList.remove('sel');});
+  document.querySelector('#f-work-list .radio-item').classList.add('sel');
+  document.getElementById('f-salary-wrap').style.display='block';
+  document.getElementById('f-err').style.display='none';
+  // show step 1 only
+  [1,2,3,4].forEach(function(n){document.getElementById('f-step'+n).style.display=n===1?'block':'none';});
+  document.getElementById('intake-form-content').style.display='block';
+  document.getElementById('intake-success').style.display='none';
+  fUpdateProgress();
+  // populate majors
+  var fmaj=document.getElementById('f-major');
+  fmaj.innerHTML='<option value="">Select your major...</option>'+majors.map(function(m){return '<option>'+m.name+'</option>';}).join('');
+  document.getElementById('intake-overlay').classList.add('open');
+}
+function closeIntakeForm(){document.getElementById('intake-overlay').classList.remove('open');}
+function fUpdateProgress() {
+  var names=['Personal info','Education','Work status','Review & submit'];
+  document.getElementById('f-step-name').textContent=names[fStep-1];
+  document.getElementById('f-step-count').textContent='Step '+fStep+' of 4';
+  document.getElementById('f-prog').style.width=Math.round(fStep/4*100)+'%';
+}
+function fShowErr(msg){var e=document.getElementById('f-err');e.textContent=msg;e.style.display='block';e.scrollIntoView({behavior:'smooth',block:'nearest'});}
+function fHideErr(){document.getElementById('f-err').style.display='none';}
+function setKids(has) {
+  fHasKids=has;
+  document.getElementById('f-kids-no').classList.toggle('sel',!has);
+  document.getElementById('f-kids-yes').classList.toggle('sel',has);
+  document.getElementById('f-kids-count-wrap').style.display=has?'block':'none';
+}
+function chKids(d){fKidsCount=Math.max(1,Math.min(20,fKidsCount+d));document.getElementById('f-kids-val').textContent=fKidsCount;}
+function fSelectWork(val,el) {
+  fWorkStatus=val;
+  document.querySelectorAll('#f-work-list .radio-item').forEach(function(ri){ri.classList.remove('sel');});
+  el.classList.add('sel');
+  document.getElementById('f-salary-wrap').style.display=val==='Working'?'block':'none';
+}
+function fGo(n) {
+  document.getElementById('f-step'+fStep).style.display='none';
+  fStep=n;
+  document.getElementById('f-step'+n).style.display='block';
+  fUpdateProgress(); fHideErr();
+  document.getElementById('intake-overlay').scrollTo({top:0,behavior:'smooth'});
+}
+function fNext(from) {
+  fHideErr();
+  if (from===1) {
+    var fn=document.getElementById('f-fname').value.trim();
+    var ln=document.getElementById('f-lname').value.trim();
+    var em=document.getElementById('f-email').value.trim();
+    var dob=document.getElementById('f-dob').value;
+    if (!fn) {fShowErr('Please enter your first name.');document.getElementById('f-fname').focus();return;}
+    if (!ln) {fShowErr('Please enter your last name.');document.getElementById('f-lname').focus();return;}
+    if (!em||em.indexOf('@')===-1) {fShowErr('Please enter a valid email address.');document.getElementById('f-email').focus();return;}
+    if (!dob) {fShowErr('Please enter your date of birth.');document.getElementById('f-dob').focus();return;}
+    fGo(2); return;
+  }
+  if (from===2) {
+    if (!document.getElementById('f-major').value) {fShowErr('Please select your online major.');return;}
+    fGo(3); return;
+  }
+  if (from===3) {
+    if (!fWorkStatus) {fShowErr('Please select your work status.');return;}
+    fBuildReview(); fGo(4); return;
+  }
+}
+function fBuildReview() {
+  document.getElementById('rv-name').textContent=document.getElementById('f-fname').value.trim()+' '+document.getElementById('f-lname').value.trim();
+  document.getElementById('rv-email').textContent=document.getElementById('f-email').value.trim();
+  document.getElementById('rv-dob').textContent=document.getElementById('f-dob').value||'—';
+  document.getElementById('rv-phone').textContent=document.getElementById('f-phone').value.trim()||'—';
+  document.getElementById('rv-marital').textContent=document.getElementById('f-marital').value||'—';
+  document.getElementById('rv-kids').textContent=fHasKids?fKidsCount+' child'+(fKidsCount!==1?'ren':''):'None';
+  document.getElementById('rv-ci-major').textContent=document.getElementById('f-ci-major').value||'—';
+  document.getElementById('rv-ci-degree').textContent=document.getElementById('f-ci-degree').value||'—';
+  document.getElementById('rv-major').textContent=document.getElementById('f-major').value;
+  document.getElementById('rv-online-degree').textContent=document.getElementById('f-online-degree').value||'—';
+  document.getElementById('rv-work').textContent=fWorkStatus;
+  var isWork=fWorkStatus==='Working';
+  document.getElementById('rv-salary-row').style.display=isWork?'flex':'none';
+  document.getElementById('rv-employer-row').style.display=isWork?'flex':'none';
+  document.getElementById('rv-salary').textContent=(document.getElementById('f-salary').value.trim()||'—')+' FCFA/month';
+  document.getElementById('rv-employer').textContent=document.getElementById('f-employer').value.trim()||'—';
+}
+function fSubmit() {
+  fHideErr();
+  var btn=document.getElementById('f-submit-btn');
+  btn.disabled=true; btn.textContent='Submitting...';
+  var data={
+    fname:document.getElementById('f-fname').value.trim(),
+    lname:document.getElementById('f-lname').value.trim(),
+    dob:document.getElementById('f-dob').value,
+    email:document.getElementById('f-email').value.trim(),
+    phone:document.getElementById('f-phone').value.trim(),
+    marital:document.getElementById('f-marital').value,
+    has_kids:fHasKids?'Yes':'No', kids_count:fHasKids?fKidsCount:0,
+    ci_major:document.getElementById('f-ci-major').value,
+    ci_degree:document.getElementById('f-ci-degree').value,
+    major:document.getElementById('f-major').value,
+    online_degree:document.getElementById('f-online-degree').value,
+    work_status:fWorkStatus,
+    salary:fWorkStatus==='Working'?document.getElementById('f-salary').value.trim():'',
+    employer:fWorkStatus==='Working'?document.getElementById('f-employer').value.trim():'',
+    resume:0,linkedin:0,skills:0,mock:0,apps:0,interviews:0,offers:0,applied:'—',
+    status:'pending',notes:'Submitted via intake form'
+  };
+  if (db) {
+    db.from('students').insert([data]).then(function(r){
+      if (r.error) {
+        fShowErr('Submission failed: '+r.error.message);
+        btn.disabled=false; btn.textContent='Submit my profile ✓';
+      } else {
+        document.getElementById('intake-form-content').style.display='none';
+        document.getElementById('intake-success').style.display='block';
+      }
+    });
+  } else {
+    // offline: add directly to local students array
+    var newId='local-'+Date.now();
+    students.unshift(Object.assign({id:newId},data));
+    refreshAll();
+    setTimeout(function(){
+      document.getElementById('intake-form-content').style.display='none';
+      document.getElementById('intake-success').style.display='block';
+    },600);
+  }
+}
+
+// ── DEMO DATA ────────────────────────────────────
+students=[
+  {id:'1',fname:'Maria',lname:'Gonzalez',dob:'1998-03-15',email:'m.gonzalez@email.com',phone:'+225 07 11 22 33',major:'Accounting',ci_major:'Comptabilité / Finance',ci_degree:'Licence (L3)',online_degree:"Bachelor's Degree",marital:'Single',has_kids:'No',kids_count:0,work_status:'Job Searching',salary:'',employer:'',resume:100,linkedin:90,skills:80,mock:100,apps:14,interviews:3,offers:1,applied:'Apr 12',notes:'Very motivated.',status:'active'},
+  {id:'2',fname:'Tom',lname:'Wilson',dob:'1995-07-22',email:'t.wilson@email.com',phone:'',major:'IT / Tech',ci_major:'Informatique',ci_degree:'Licence (L3)',online_degree:"Bachelor's Degree",marital:'Married',has_kids:'Yes',kids_count:2,work_status:'Working',salary:'450 000',employer:'TechCorp CI',resume:100,linkedin:100,skills:100,mock:100,apps:22,interviews:5,offers:2,applied:'Apr 15',notes:'',status:'active'},
+  {id:'3',fname:'Aisha',lname:'Johnson',dob:'1999-11-04',email:'a.johnson@email.com',phone:'+225 05 44 55 66',major:'Business',ci_major:'Gestion des Entreprises',ci_degree:'Master 1',online_degree:"Master's Degree",marital:'Single',has_kids:'No',kids_count:0,work_status:'Studying Only',salary:'',employer:'',resume:100,linkedin:80,skills:60,mock:50,apps:8,interviews:1,offers:0,applied:'Mar 28',notes:'',status:'active'},
+  {id:'4',fname:'James',lname:'Davis',dob:'2000-05-30',email:'j.davis@email.com',phone:'',major:'Accounting',ci_major:'Comptabilité / Finance',ci_degree:'BTS',online_degree:'Certificate Program',marital:'Single',has_kids:'No',kids_count:0,work_status:'Unemployed',salary:'',employer:'',resume:50,linkedin:30,skills:0,mock:0,apps:0,interviews:0,offers:0,applied:'—',notes:'Needs follow-up.',status:'active'},
+  {id:'5',fname:'Sara',lname:'Patel',dob:'2001-01-18',email:'s.patel@email.com',phone:'',major:'Marketing',ci_major:'Marketing / Commerce',ci_degree:'Licence (L2)',online_degree:'Certificate Program',marital:'Married',has_kids:'Yes',kids_count:1,work_status:'Studying Only',salary:'',employer:'',resume:20,linkedin:0,skills:0,mock:0,apps:0,interviews:0,offers:0,applied:'—',notes:'',status:'active'},
+  {id:'6',fname:'Kevin',lname:'Lee',dob:'1997-09-08',email:'k.lee@email.com',phone:'+225 07 99 88 77',major:'Business',ci_major:'Économie',ci_degree:'Licence (L3)',online_degree:"Bachelor's Degree",marital:'Divorced',has_kids:'Yes',kids_count:3,work_status:'Working',salary:'320 000',employer:'BizGroup',resume:100,linkedin:0,skills:40,mock:0,apps:3,interviews:0,offers:0,applied:'Apr 1',notes:'',status:'active'},
+  {id:'7',fname:'Priya',lname:'Sharma',dob:'1996-12-25',email:'p.sharma@email.com',phone:'',major:'IT / Tech',ci_major:'Informatique',ci_degree:'Master 2',online_degree:"Master's Degree",marital:'Single',has_kids:'No',kids_count:0,work_status:'Working',salary:'580 000',employer:'Infosys CI',resume:100,linkedin:100,skills:90,mock:80,apps:18,interviews:4,offers:1,applied:'Apr 17',notes:'',status:'active'},
+  {id:'8',fname:'Carlos',lname:'Rivera',dob:'1998-06-14',email:'c.rivera@email.com',phone:'',major:'Marketing',ci_major:'Communication',ci_degree:'Licence (L3)',online_degree:"Bachelor's Degree",marital:'Single',has_kids:'No',kids_count:0,work_status:'Job Searching',salary:'',employer:'',resume:100,linkedin:70,skills:70,mock:60,apps:9,interviews:2,offers:0,applied:'Apr 10',notes:'',status:'active'},
+  {id:'9',fname:'Lisa',lname:'Chen',dob:'1999-04-02',email:'l.chen@email.com',phone:'',major:'Accounting',ci_major:'Comptabilité / Finance',ci_degree:'Master 1',online_degree:"Master's Degree",marital:'Married',has_kids:'No',kids_count:0,work_status:'Working',salary:'400 000',employer:'Cabinet Audit',resume:100,linkedin:100,skills:100,mock:100,apps:11,interviews:2,offers:1,applied:'Apr 14',notes:'',status:'active'},
+  {id:'10',fname:'Marcus',lname:'Thompson',dob:'1993-08-19',email:'m.thompson@email.com',phone:'',major:'Business',ci_major:'Gestion des Entreprises',ci_degree:'BTS',online_degree:"Bachelor's Degree",marital:'Married',has_kids:'Yes',kids_count:2,work_status:'Working',salary:'280 000',employer:'TradeLink',resume:80,linkedin:60,skills:50,mock:0,apps:2,interviews:0,offers:0,applied:'Mar 20',notes:'',status:'active'}
+];
+
+// ── INIT ─────────────────────────────────────────
+populateMajorSelects();
+renderSidebarMajors();
+refreshAll();
+nav('dashboard');
+if (initDB()) { loadStudents(); subscribeRT(); setMsg('✅ Connected.'); }
+</script>
+</body>
+</html>
